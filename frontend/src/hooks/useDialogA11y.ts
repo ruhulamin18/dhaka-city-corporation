@@ -8,6 +8,11 @@ import { useEffect, useRef } from 'react';
  */
 export function useDialogA11y(isOpen: boolean, onClose: () => void) {
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -17,7 +22,7 @@ export function useDialogA11y(isOpen: boolean, onClose: () => void) {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        onClose();
+        onCloseRef.current();
       }
     };
 
@@ -28,5 +33,5 @@ export function useDialogA11y(isOpen: boolean, onClose: () => void) {
         previousFocusRef.current.focus();
       }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 }

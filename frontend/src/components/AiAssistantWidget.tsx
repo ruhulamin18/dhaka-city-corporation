@@ -14,6 +14,7 @@ interface ChatMessage {
   text: string;
   actionHref?: string;
   actionLabel?: string;
+  typing?: boolean;
 }
 
 export function AiAssistantWidget() {
@@ -24,8 +25,13 @@ export function AiAssistantWidget() {
   const [scrolled, setScrolled] = useState(false);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isTyping, setIsTyping] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const seqRef = useRef(0);
+  const typingTimerRef = useRef<number | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
 
   useDialogA11y(open, () => setOpen(false));
 
@@ -42,8 +48,48 @@ export function AiAssistantWidget() {
     return () => {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('dscc:open-ai-assistant', onOpenAssistant);
+      if (typingTimerRef.current !== null) {
+        window.clearInterval(typingTimerRef.current);
+      }
     };
   }, []);
+
+  useEffect(() => {
+    const container = messagesContainerRef.current;
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }, [messages, loading]);
+
+  const streamBotReply = (botMsg: ChatMessage) => {
+    if (typingTimerRef.current !== null) {
+      window.clearInterval(typingTimerRef.current);
+    }
+
+    const fullText = botMsg.text;
+    const id = botMsg.id;
+    setIsTyping(true);
+    setMessages((prev) => [...prev, { ...botMsg, text: '', typing: true }]);
+
+    let index = 0;
+    typingTimerRef.current = window.setInterval(() => {
+      index = Math.min(fullText.length, index + 2);
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === id
+            ? { ...msg, text: fullText.slice(0, index), typing: index < fullText.length }
+            : msg
+        )
+      );
+
+      if (index >= fullText.length && typingTimerRef.current !== null) {
+        window.clearInterval(typingTimerRef.current);
+        typingTimerRef.current = null;
+        setIsTyping(false);
+        window.requestAnimationFrame(() => inputRef.current?.focus());
+      }
+    }, 18);
+  };
 
   const isExpanded = hovered || open;
 
@@ -65,7 +111,7 @@ export function AiAssistantWidget() {
 
   const sendQuery = async (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed || loading) return;
+    if (!trimmed || loading || isTyping) return;
 
     seqRef.current += 1;
     const userMsg: ChatMessage = {
@@ -92,29 +138,26 @@ export function AiAssistantWidget() {
         actionHref: reply.actionHref,
         actionLabel: reply.actionLabel,
       };
-      setMessages((prev) => [...prev, botMsg]);
+      streamBotReply(botMsg);
     } catch {
       seqRef.current += 1;
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `b-${seqRef.current}`,
-          sender: 'bot',
-          text:
-            language === 'bn'
-              ? 'দুঃখিত, এই মুহূর্তে স্বয়ংক্রিয় সহায়তা পাওয়া যাচ্ছে না। নাগরিক সেবা নির্দেশিকা দেখুন অথবা হেল্পলাইন ১৬১০৬-এ কল করুন।'
-              : 'Sorry, automated guidance is temporarily unavailable. Please browse the Citizen Services directory or call Helpline 16106.',
-          actionHref: '/citizen-services',
-          actionLabel: language === 'bn' ? 'নাগরিক সেবা নির্দেশিকা' : 'Browse Citizen Services',
-        },
-      ]);
+      streamBotReply({
+        id: `b-${seqRef.current}`,
+        sender: 'bot',
+        text:
+          language === 'bn'
+            ? 'দুঃখিত, এই মুহূর্তে স্বয়ংক্রিয় সহায়তা পাওয়া যাচ্ছে না। নাগরিক সেবা নির্দেশিকা দেখুন অথবা হেল্পলাইন ১৬১০৬-এ কল করুন।'
+            : 'Sorry, automated guidance is temporarily unavailable. Please browse the Citizen Services directory or call Helpline 16106.',
+        actionHref: '/citizen-services',
+        actionLabel: language === 'bn' ? 'নাগরিক সেবা নির্দেশিকা' : 'Browse Citizen Services',
+      });
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="no-print fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2.5">
+    <div className="no-print fixed inset-x-0 bottom-3 sm:inset-x-auto sm:bottom-5 sm:right-5 z-40 flex flex-col items-end gap-2.5 pointer-events-none">
       <AnimatePresence>
         {open && (
           <motion.div
@@ -125,7 +168,7 @@ export function AiAssistantWidget() {
             role="dialog"
             aria-modal="true"
             aria-label={t.assistant.title}
-            className="mb-1 w-[340px] sm:w-[380px] bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[540px]"
+            className="pointer-events-auto fixed z-50 inset-x-3 bottom-[76px] sm:inset-x-auto sm:right-5 sm:bottom-[76px] sm:w-[380px] h-[min(520px,calc(100dvh-7.5rem))] bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col"
           >
             {/* Header */}
             <div className="bg-[#006A4E] text-white px-4 py-3 flex items-center justify-between">
@@ -155,6 +198,7 @@ export function AiAssistantWidget() {
 
             {/* Messages */}
             <div
+              ref={messagesContainerRef}
               aria-live="polite"
               aria-relevant="additions"
               className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#F8FAFC]"
@@ -171,8 +215,11 @@ export function AiAssistantWidget() {
                         : 'bg-white border border-[#E2E8F0] text-[#111827]'
                     }`}
                   >
-                    <p>{msg.text}</p>
-                    {msg.actionHref && msg.actionLabel && (
+                    <p>
+                      {msg.text}
+                      {msg.typing && <span className="inline-block w-1 h-3 ml-1 align-middle bg-[#006A4E] animate-pulse" />}
+                    </p>
+                    {msg.actionHref && msg.actionLabel && !msg.typing && (
                       <Link
                         href={msg.actionHref}
                         onClick={() => setOpen(false)}
@@ -186,10 +233,16 @@ export function AiAssistantWidget() {
                 </div>
               ))}
               {loading && (
-                <div className="text-xs text-[#4B5563] px-2">
-                  {language === 'bn' ? 'উত্তর প্রস্তুত হচ্ছে...' : 'Typing response...'}
+                <div className="flex items-center gap-1 text-xs text-[#4B5563] px-2">
+                  <span>{language === 'bn' ? 'এআই লিখছে' : 'AI is typing'}</span>
+                  <span className="inline-flex gap-0.5" aria-label={language === 'bn' ? 'উত্তর লেখা হচ্ছে' : 'Typing response'}>
+                    <span className="w-1 h-1 rounded-full bg-[#006A4E] animate-bounce" />
+                    <span className="w-1 h-1 rounded-full bg-[#006A4E] animate-bounce [animation-delay:150ms]" />
+                    <span className="w-1 h-1 rounded-full bg-[#006A4E] animate-bounce [animation-delay:300ms]" />
+                  </span>
                 </div>
               )}
+              <div ref={messagesEndRef} />
             </div>
 
             {/* Quick Suggestion Chips */}
@@ -199,7 +252,7 @@ export function AiAssistantWidget() {
                   key={chip}
                   type="button"
                   onClick={() => sendQuery(chip)}
-                  className="min-h-[36px] text-[11px] px-3 py-1.5 rounded-lg bg-[#F8FAFC] hover:bg-[#ECFDF5] text-[#4B5563] hover:text-[#006A4E] border border-[#E2E8F0] transition-colors cursor-pointer text-left"
+                  className="min-h-[32px] text-[10px] leading-tight px-2.5 py-1 rounded-md bg-[#F8FAFC] hover:bg-[#ECFDF5] text-[#4B5563] hover:text-[#006A4E] border border-[#E2E8F0] transition-colors cursor-pointer text-left max-w-full"
                 >
                   {chip}
                 </button>
@@ -215,6 +268,7 @@ export function AiAssistantWidget() {
               className="p-3 bg-white border-t border-[#E2E8F0] flex items-center gap-2"
             >
               <input
+                ref={inputRef}
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
@@ -224,7 +278,7 @@ export function AiAssistantWidget() {
               />
               <button
                 type="submit"
-                disabled={loading || !input.trim()}
+                disabled={loading || isTyping || !input.trim()}
                 className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center p-2 bg-[#006A4E] hover:bg-[#00523C] disabled:opacity-50 text-white rounded-lg transition-colors cursor-pointer"
                 aria-label={language === 'bn' ? 'বার্তা পাঠান' : 'Send message'}
               >
@@ -250,7 +304,7 @@ export function AiAssistantWidget() {
           paddingRight: isExpanded ? 18 : 13,
         }}
         transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
-        className="h-12 inline-flex items-center justify-center rounded-full bg-[#006A4E] hover:bg-[#00523C] text-white shadow-lg border border-white/15 transition-colors cursor-pointer overflow-hidden"
+        className="pointer-events-auto h-12 inline-flex items-center justify-center rounded-full bg-[#006A4E] hover:bg-[#00523C] text-white shadow-lg border border-white/15 transition-colors cursor-pointer overflow-hidden"
       >
         <MessageSquareText className="w-5 h-5 text-emerald-200 shrink-0" aria-hidden="true" />
         <motion.span
@@ -290,7 +344,7 @@ export function AiAssistantWidget() {
             whileTap={{ scale: 0.95 }}
             transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
             aria-label={language === 'bn' ? 'উপরে ফিরে যান' : 'Back to Top'}
-            className="h-11 inline-flex items-center justify-center rounded-full bg-white text-[#006A4E] border border-[#E2E8F0] shadow-lg hover:bg-[#006A4E] hover:text-white hover:border-[#006A4E] focus-visible:bg-[#006A4E] focus-visible:text-white focus-visible:border-[#006A4E] transition-colors cursor-pointer overflow-hidden"
+            className="pointer-events-auto h-11 inline-flex items-center justify-center rounded-full bg-white text-[#006A4E] border border-[#E2E8F0] shadow-lg hover:bg-[#006A4E] hover:text-white hover:border-[#006A4E] focus-visible:bg-[#006A4E] focus-visible:text-white focus-visible:border-[#006A4E] transition-colors cursor-pointer overflow-hidden"
           >
             <ArrowUp className="w-4 h-4 shrink-0" aria-hidden="true" />
             <motion.span

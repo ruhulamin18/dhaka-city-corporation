@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -23,6 +23,7 @@ interface ChatMessage {
   actionHref?: string;
   actionLabel?: string;
   timestamp: string;
+  typing?: boolean;
 }
 
 export function AiAssistantView() {
@@ -30,6 +31,7 @@ export function AiAssistantView() {
 
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isTyping, setIsTyping] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
@@ -44,6 +46,54 @@ export function AiAssistantView() {
 
   const seqRef = useRef(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const typingTimerRef = useRef<number | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    return () => {
+      if (typingTimerRef.current !== null) {
+        window.clearInterval(typingTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const container = messagesContainerRef.current;
+    if (container) {
+      container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+    }
+  }, [messages, loading]);
+
+  const streamBotReply = (botMsg: ChatMessage) => {
+    if (typingTimerRef.current !== null) {
+      window.clearInterval(typingTimerRef.current);
+    }
+
+    const fullText = botMsg.text;
+    const id = botMsg.id;
+    setIsTyping(true);
+    setMessages((prev) => [...prev, { ...botMsg, text: '', typing: true }]);
+
+    let index = 0;
+    typingTimerRef.current = window.setInterval(() => {
+      index = Math.min(fullText.length, index + 2);
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === id
+            ? { ...msg, text: fullText.slice(0, index), typing: index < fullText.length }
+            : msg
+        )
+      );
+
+      if (index >= fullText.length && typingTimerRef.current !== null) {
+        window.clearInterval(typingTimerRef.current);
+        typingTimerRef.current = null;
+        setIsTyping(false);
+        window.requestAnimationFrame(() => inputRef.current?.focus());
+      }
+    }, 18);
+  };
 
   const quickPrompts = [
     {
@@ -66,7 +116,7 @@ export function AiAssistantView() {
 
   const handleSendQuery = async (queryText: string) => {
     const trimmed = queryText.trim();
-    if (!trimmed || loading) return;
+    if (!trimmed || loading || isTyping) return;
 
     seqRef.current += 1;
     const userMsg: ChatMessage = {
@@ -91,28 +141,22 @@ export function AiAssistantView() {
         actionLabel: reply.actionLabel,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
-      setMessages((prev) => [...prev, botMsg]);
+      streamBotReply(botMsg);
     } catch {
       seqRef.current += 1;
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `b-${seqRef.current}`,
-          sender: 'bot',
-          text:
-            language === 'bn'
-              ? 'দুঃখিত, এই মুহূর্তে এআই সহায়কের উত্তর পাওয়া যায়নি। নাগরিক সেবা নির্দেশিকা দেখুন অথবা ১৬১০৬ হেল্পলাইনে যোগাযোগ করুন।'
-              : 'Sorry, the AI assistant could not process your request right now. Please check Citizen Services or call 16106 for assistance.',
-          actionHref: '/citizen-services',
-          actionLabel: language === 'bn' ? 'নাগরিক সেবা নির্দেশিকা' : 'Open Citizen Services',
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        },
-      ]);
+      streamBotReply({
+        id: `b-${seqRef.current}`,
+        sender: 'bot',
+        text:
+          language === 'bn'
+            ? 'দুঃখিত, এই মুহূর্তে এআই সহায়কের উত্তর পাওয়া যায়নি। নাগরিক সেবা নির্দেশিকা দেখুন অথবা ১৬১০৬ হেল্পলাইনে যোগাযোগ করুন।'
+            : 'Sorry, the AI assistant could not process your request right now. Please check Citizen Services or call 16106 for assistance.',
+        actionHref: '/citizen-services',
+        actionLabel: language === 'bn' ? 'নাগরিক সেবা নির্দেশিকা' : 'Open Citizen Services',
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      });
     } finally {
       setLoading(false);
-      setTimeout(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
     }
   };
 
@@ -151,6 +195,7 @@ export function AiAssistantView() {
 
         {/* Messages Scroll Area */}
         <div
+          ref={messagesContainerRef}
           aria-live="polite"
           aria-relevant="additions"
           className="flex-1 p-6 overflow-y-auto space-y-4 bg-slate-50/50"
@@ -177,9 +222,14 @@ export function AiAssistantView() {
                       : 'bg-[#006A4E] text-white'
                   }`}
                 >
-                  <p>{msg.text}</p>
+                  <p>
+                    {msg.text}
+                    {msg.typing && (
+                      <span className="inline-block w-1 h-4 ml-1 align-middle bg-[#006A4E] animate-pulse" />
+                    )}
+                  </p>
 
-                  {msg.actionHref && (
+                  {msg.actionHref && !msg.typing && (
                     <div className="pt-2 border-t border-slate-100">
                       <Link
                         href={msg.actionHref}
@@ -204,9 +254,13 @@ export function AiAssistantView() {
           })}
 
           {loading && (
-            <div className="flex items-center gap-2 text-xs text-slate-500 italic p-2">
-              <Bot className="w-4 h-4 animate-spin text-[#006A4E]" />
-              <span>{language === 'bn' ? 'এআই উত্তর প্রস্তুত করছে...' : 'AI is processing your query...'}</span>
+            <div className="flex items-center gap-2 text-xs text-slate-500 p-2">
+              <span>{language === 'bn' ? 'এআই উত্তর লিখছে' : 'AI is typing'}</span>
+              <span className="inline-flex items-center gap-1" aria-label={language === 'bn' ? 'উত্তর প্রস্তুত হচ্ছে' : 'Processing response'}>
+                <span className="w-1.5 h-1.5 rounded-full bg-[#006A4E] animate-bounce" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#006A4E] animate-bounce [animation-delay:150ms]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#006A4E] animate-bounce [animation-delay:300ms]" />
+              </span>
             </div>
           )}
 
@@ -215,7 +269,7 @@ export function AiAssistantView() {
 
         {/* Quick Prompts Bar */}
         <div className="p-3 bg-white border-t border-slate-100 flex items-center gap-2 overflow-x-auto scrollbar-none">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider shrink-0 flex items-center gap-1">
+          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide shrink-0 flex items-center gap-1">
             <Sparkles className="w-3 h-3 text-[#006A4E]" />
             <span>{language === 'bn' ? 'সচরাচর প্রশ্ন:' : 'Prompts:'}</span>
           </span>
@@ -224,7 +278,7 @@ export function AiAssistantView() {
               key={i}
               type="button"
               onClick={() => handleSendQuery(language === 'bn' ? p.bn : p.en)}
-              className="min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-full text-xs bg-slate-100 hover:bg-[#ECFDF5] hover:text-[#006A4E] text-[#111827] transition-colors whitespace-nowrap border border-slate-200/80 shrink-0 cursor-pointer"
+              className="min-h-[32px] px-2.5 py-1 rounded-full text-[10px] leading-tight bg-slate-100 hover:bg-[#ECFDF5] hover:text-[#006A4E] text-[#111827] transition-colors whitespace-nowrap border border-slate-200/80 shrink-0 cursor-pointer"
             >
               {language === 'bn' ? p.bn : p.en}
             </button>
@@ -240,9 +294,11 @@ export function AiAssistantView() {
           className="p-4 bg-white border-t border-slate-200 flex items-center gap-3"
         >
           <input
+            ref={inputRef}
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
+            aria-label={language === 'bn' ? 'এআই সহায়ককে প্রশ্ন লিখুন' : 'Ask the AI assistant'}
             placeholder={
               language === 'bn'
                 ? 'নাগরিক সেবা বা ফি সম্পর্কে বাংলায় প্রশ্ন করুন...'
@@ -252,7 +308,7 @@ export function AiAssistantView() {
           />
           <button
             type="submit"
-            disabled={!input.trim() || loading}
+            disabled={!input.trim() || loading || isTyping}
             className="px-5 py-3 rounded-xl bg-[#006A4E] text-white hover:bg-[#00523C] disabled:opacity-50 transition-all font-semibold text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-xs shrink-0"
           >
             <span>{language === 'bn' ? 'পাঠান' : 'Send'}</span>

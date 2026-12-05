@@ -1989,8 +1989,112 @@ export const mockApi = {
     query: string,
     lang: Language
   ): Promise<{ answer: string; actionHref?: string; actionLabel?: string }> {
-    await delay(220);
+    await delay(650);
     const q = query.toLowerCase();
+
+    if (
+      q.includes('project') ||
+      q.includes('প্রকল্প') ||
+      q.includes('about') ||
+      q.includes('smart city') ||
+      q.includes('স্মার্ট সিটি') ||
+      q.includes('what is this') ||
+      q.includes('এই সাইট')
+    ) {
+      return {
+        answer:
+          lang === 'bn'
+            ? 'এই প্ল্যাটফর্মটি ঢাকা সিটি কর্পোরেশনের ডিজিটাল সিটিজেন পোর্টাল। এখানে সেবা নির্দেশিকা, নগদ ও অনলাইন ফি পরিশোধ, ট্রেড লাইসেন্স, হোল্ডিং ট্যাক্স, অভিযোগ, সিটি ম্যাপ, প্রকল্প অগ্রগতি, নোটিশ ও QR সনদ যাচাইয়ের সুবিধা রয়েছে।'
+            : 'This platform is Dhaka City Corporation’s digital citizen portal. It provides civic service guidance, online fee payments, trade licenses, holding tax, complaint tracking, the city map, project progress, notices, and QR certificate verification.',
+        actionHref: '/about',
+        actionLabel: lang === 'bn' ? 'পোর্টাল সম্পর্কে জানুন' : 'About the Portal',
+      };
+    }
+
+    if (
+      q.includes('map') ||
+      q.includes('location') ||
+      q.includes('near') ||
+      q.includes('মানচিত্র') ||
+      q.includes('লোকেশন') ||
+      q.includes('নিকট')
+    ) {
+      return {
+        answer:
+          lang === 'bn'
+            ? 'ইন্টারেক্টিভ সিটি ম্যাপে হাসপাতাল, পার্ক, পাবলিক টয়লেট, বর্জ্য স্থানান্তর কেন্দ্র, জরুরি সেবা ও চলমান উন্নয়ন প্রকল্পের অবস্থান দেখতে পারবেন। মানচিত্রটি ওয়ার্ডভিত্তিক সার্চ এবং স্যাটেলাইট ভিউকে সমর্থন করে।'
+            : 'Use the interactive City Map to locate hospitals, parks, public toilets, waste transfer stations, emergency services, and active development projects. It supports ward-based search and satellite-style map views.',
+        actionHref: '/city-map',
+        actionLabel: lang === 'bn' ? 'সিটি ম্যাপ খুলুন' : 'Open City Map',
+      };
+    }
+
+    if (
+      q.includes('parking') ||
+      q.includes('park') ||
+      q.includes('পার্কিং') ||
+      q.includes('গাড়ি')
+    ) {
+      return {
+        answer:
+          lang === 'bn'
+            ? 'স্মার্ট সিটি বিভাগে উপলব্ধ স্মার্ট পার্কিং-এর মাধ্যমে চিহ্নিত পার্কিং জোন, বিনামূল্যের সময় এবং পার্কিং ফি সম্পর্কে তথ্য পাওয়া যায়। রিয়েল-টাইম খালি জায়গা উপলব্ধ হলে তা ম্যাপে দেখানো হবে।'
+            : 'The Smart City section provides smart parking guidance for designated zones, grace periods, and applicable parking fees. Live availability is shown for supported parking locations.',
+        actionHref: '/smart-city/smart-parking',
+        actionLabel: lang === 'bn' ? 'পার্কিং দেখুন' : 'View Smart Parking',
+      };
+    }
+
+    if (
+      q.includes('waste') ||
+      q.includes('garbage') ||
+      q.includes('dustbin') ||
+      q.includes('বর্জ্য') ||
+      q.includes('ময়লা') ||
+      q.includes('trash')
+    ) {
+      return {
+        answer:
+          lang === 'bn'
+            ? 'বর্জ্য সংগ্রহ বা পয়েন্ট পরিষ্কারের সমস্যার জন্য অভিযোগ পাতায় ছবি ও লোকেশনসহ বিস্তারিত জানান। জরুরি সরাসরি সাহায্যের জন্য ১৬১০৬ নম্বরে যোগাযোগ করুন।'
+            : 'For waste collection or dumping-point issues, submit a complaint with a photo and location details. For immediate assistance, contact the official helpline at 16106.',
+        actionHref: '/complaints',
+        actionLabel: lang === 'bn' ? 'অভিযোগ জমা দিন' : 'Submit a Complaint',
+      };
+    }
+
+    if (
+      q.includes('notice') ||
+      q.includes('নোটিশ') ||
+      q.includes('announcement') ||
+      q.includes('ঘোষণা')
+    ) {
+      return {
+        answer:
+          lang === 'bn'
+            ? 'সর্বশেষ সরকারি নোটিশ, সেবা পরিবর্তন, টেন্ডার ও জনসাধারণের ঘোষণা “নোটিশ” পাতায় বিভাগভিত্তিকভাবে দেখা যায়।'
+            : 'Recent municipal notices, service updates, tenders, and public announcements are organized by category on the Notices page.',
+        actionHref: '/notices',
+        actionLabel: lang === 'bn' ? 'নোটিশ দেখুন' : 'View Notices',
+      };
+    }
+
+    if (
+      q.includes('payment') ||
+      q.includes('pay') ||
+      q.includes('fee') ||
+      q.includes('পরিশোধ') ||
+      q.includes('ফি')
+    ) {
+      return {
+        answer:
+          lang === 'bn'
+            ? 'অনলাইন পেমেন্ট বিভাগ থেকে হোল্ডিং ট্যাক্স, ট্রেড লাইসেন্স ফি, সনদ ফি এবং অন্যান্য পৌরসেবা ফি অনলাইন পরিশোধ করতে পারবেন। সফল পরিশোধের পর ডিজিটাল রসিদ বা QR কপি পাওয়া যাবে।'
+            : 'Use Online Payment for holding tax, trade license fees, certificate fees, and other municipal services. Successful transactions provide a digital receipt or QR-verified record.',
+        actionHref: '/online-payment',
+        actionLabel: lang === 'bn' ? 'অনলাইন পেমেন্ট' : 'Open Online Payment',
+      };
+    }
 
     if (q.includes('ট্রেড') || q.includes('trade') || q.includes('license') || q.includes('লাইসেন্স')) {
       return {
@@ -2064,10 +2168,10 @@ export const mockApi = {
     return {
       answer:
         lang === 'bn'
-          ? 'আমি আপনাকে ট্রেড লাইসেন্স, হোল্ডিং ট্যাক্স, জিও-ট্যাগড অভিযোগ ট্র্যাকিং, কমিউনিটি সেন্টার বুকিং, ওয়ার্ড কাউন্সিলর তথ্য এবং QR সনদ যাচাইয়ে সাহায্য করতে পারি। অনুগ্রহ করে নির্দিষ্ট বিষয়টি লিখুন।'
-          : 'I can assist you with Trade Licenses, Holding Tax calculations, Geo-Tagged Complaint tracking, Community Center bookings, Ward schedules, and QR Certificate verification. What would you like to do today?',
-      actionHref: '/dashboard/citizen',
-      actionLabel: lang === 'bn' ? 'নাগরিক পোর্টালে যান' : 'Explore Citizen Portal',
+          ? `আপনার প্রশ্নটি পৌরসেবা ও সিটি পোর্টালের প্রসঙ্গে পাবার জন্য অনুগ্রহ করে বিষয়টি একটু নির্দিষ্ট করুন। আমি ট্রেড লাইসেন্স, হোল্ডিং ট্যাক্স, পেমেন্ট, অভিযোগ ট্র্যাকিং, নোটিশ, সিটি ম্যাপ, পার্কিং এবং সেবা নির্দেশিকা সম্পর্কে সহায়তা করতে পারি।`
+          : `I can help you with that better if you include the civic service you need. I can provide guidance on trade licenses, holding tax, payments, complaint tracking, notices, city maps, parking, or municipal service procedures.`,
+      actionHref: '/citizen-services',
+      actionLabel: lang === 'bn' ? 'নাগরিক সেবা নির্দেশিকা' : 'Browse Civic Services',
     };
   },
 
